@@ -15,11 +15,11 @@ for Symfony Expression Language (5-8)
 > PHP uses a dot/period (`.`), many languages including JavaScript use `+`,
 > whereas [Symfony Expression Language] uses [the tilde (`~`)].
 
-This library provides a translation layer on top of Expression Language that converts template strings in ES6 format*
+This library provides a translation layer on top of Expression Language that converts template strings in [ES6 format*]
 to a valid expression. While an updated Expression Language subclass wrapper is provided for convenience, you don't
 have to use it – you can use the provided trait instead.
 
-*\* only ES6 string interpolation (with any expressions and nesting) is supported; f.e. tagged templates are not.*
+*\* only ES6 string interpolation (with any expressions and nesting) is supported; f.e. **tagged templates are not**.*
 
 ## 🔌 Installation
 
@@ -79,26 +79,35 @@ Since the translator uses a robust state machine, you can nest template strings 
 
 ```php
 $el = new \uuf6429\ExpressionLanguage\ExpressionLanguageWithTplStr();
-$result = $el->evaluate('`Hello ${user.isMember ? `VIP ${user.name}` : \'Guest\'}!`', [
-    'user' => (object)['isMember' => true, 'name' => 'John']
-]);
+$result = $el->evaluate(
+    '`Hello ${user.isMember ? `VIP ${user.name}` : \'Guest\'}!`',
+    [
+        'user' => (object)[
+            'isMember' => true,
+            'name' => 'John',
+        ],
+    ]
+);
 assert($result === 'Hello VIP John!');
 ```
 
 ### 🚨 Robust Error Handling
 
-Unmatched template boundaries (like unclosed backticks ` `, or unclosed `${`, or unclosed quotes `'`/`"`) will immediately trigger a `Symfony\Component\ExpressionLanguage\SyntaxError` with precise details and position:
+Unmatched template boundaries (like unclosed backticks ` `, or unclosed `${`, or unclosed quotes `'`/`"`) will
+immediately trigger a `Symfony\Component\ExpressionLanguage\SyntaxError` with precise details and position:
 
 ```php
 $el = new \uuf6429\ExpressionLanguage\ExpressionLanguageWithTplStr();
 try {
     $el->evaluate('`hello ${name');
 } catch (\Symfony\Component\ExpressionLanguage\SyntaxError $e) {
-    // Expected exception caught: "Expected "}"."
+    assert($e->getMessage() === 'Expected "}" around position 13 for expression ``hello ${name`.');
 }
 ```
 
 [Composer]: https://getcomposer.org/
+
+[ES6 format*]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Template_literals#syntax
 
 [Symfony Expression Language]: https://github.com/symfony/expression-language
 
