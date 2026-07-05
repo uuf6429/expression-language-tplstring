@@ -1,109 +1,141 @@
-<?php
+<?php declare(strict_types=1);
 
 namespace uuf6429\ExpressionLanguage;
 
 use SplStack;
-use Symfony\Component\ExpressionLanguage\ParsedExpression;
+use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\ExpressionLanguage\SyntaxError;
 
 trait TemplateStringTranslatorTrait
 {
-    /** @noinspection PhpDuplicateSwitchCaseBodyInspection */
-    private function translateTplToEl(string $expression): string
-    {
-        static $IN_NUL = '-', $IN_DQS = '"', $IN_SQS = "'", $IN_TPL = '`', $IN_EXP = '$', $IN_ESC = '\\';
-        $tokens = preg_split('/(`|\\$\\{|}|"|\'|\\\\)/', $expression, -1, PREG_SPLIT_DELIM_CAPTURE);
-        $stateStack = new SplStack();
-        $stateStack->push($IN_NUL);
-        $result = '';
+	/**
+	 * @deprecated To be removed, use {@see processTemplateStrings()} instead.
+	 * @codeCoverageIgnore
+	 */
+	private function translateTplToEl(string $expression): string
+	{
+		trigger_deprecation('uuf6429/expression-language-tplstring', '2.1.0', '"%s" is deprecated, use "processTemplateStrings" instead.', __METHOD__);
 
-        foreach ($tokens as $token) {
-            $currState = $stateStack->top();
+		return $this->processTemplateStrings($expression);
+	}
 
-            switch (true) {
-                case $stateStack->count() === 0:
-                    throw new SyntaxError('Unexpected end of state stack', strlen($expression), $expression);
+	/**
+	 * @param Expression|string $expression
+	 * @return ($expression is string ? string : Expression)
+	 * @deprecated To be removed, use {@see processTemplateStrings()} instead.
+	 * @codeCoverageIgnore
+	 */
+	private function convertExpression($expression)
+	{
+		trigger_deprecation('uuf6429/expression-language-tplstring', '2.1.0', '"%s" is deprecated, use "processTemplateStrings" instead.', __METHOD__);
 
-                //<editor-fold desc="Handle Template Escaping">
+		return $this->processTemplateStrings($expression);
+	}
 
-                case $currState === $IN_TPL && $token === '\\':
-                    $stateStack->push($IN_ESC);
-                    break;
+	/**
+	 * @param Expression|string $expression
+	 * @return ($expression is string ? string : Expression)
+	 * @api
+	 */
+	private function processTemplateStrings($expression)
+	{
+		/**
+		 * @var string $IN_NUL
+		 * @var string $IN_DQS
+		 * @var string $IN_SQS
+		 * @var string $IN_TPL
+		 * @var string $IN_EXP
+		 * @var string $IN_ESC
+		 */
+		static $IN_NUL = '-', $IN_DQS = '"', $IN_SQS = "'", $IN_TPL = '`', $IN_EXP = '$', $IN_ESC = '\\';
 
-                case $currState === $IN_ESC && $token !== '':
-                    $stateStack->pop();
-                    $result .= $token;
-                    break;
+		if ($expression instanceof Expression) {
+			return $expression;
+		}
 
-                //</editor-fold>
+		$tokens = preg_split('/(`|\\$\\{|}|"|\'|\\\\)/', $expression, -1, PREG_SPLIT_DELIM_CAPTURE);
+		if ($tokens === false) {
+			return $expression;
+		}
+		/** @var SplStack<string> $stateStack */
+		$stateStack = new SplStack();
+		$stateStack->push($IN_NUL);
+		$result = '';
 
-                //<editor-fold desc="Handle Literal Strings">
+		foreach ($tokens as $token) {
+			$currState = $stateStack->top();
 
-                case ($currState !== $IN_TPL && $currState !== $IN_DQS && $currState !== $IN_SQS && ($token === '"' || $token === "'")):
-                    $stateStack->push($token === '"' ? $IN_DQS : $IN_SQS);
-                    $result .= $token;
-                    break;
+			switch (true) {
+				case $stateStack->count() === 0:
+					throw new SyntaxError('Unexpected end of state stack', strlen($expression), $expression);
 
-                case (($token === '"' && $currState === $IN_DQS) || ($token === "'" && $currState === $IN_SQS)) :
-                    $stateStack->pop();
-                    $result .= $token;
-                    break;
+				//<editor-fold desc="Handle Template Escaping">
 
-                //</editor-fold>
+				case $currState === $IN_TPL && $token === '\\':
+					$stateStack->push($IN_ESC);
+					break;
 
-                //<editor-fold desc="Handle Template Strings">
+				case $currState === $IN_ESC && $token !== '':
+					$stateStack->pop();
+					$result .= $token;
+					break;
 
-                case ($token === '`' && $currState !== $IN_TPL && $currState !== $IN_DQS && $currState !== $IN_SQS) :
-                    $stateStack->push($IN_TPL);
-                    $result .= '("';
-                    break;
+				//</editor-fold>
 
-                case ($token === '`' && $currState === $IN_TPL) :
-                    $stateStack->pop();
-                    $result .= '")';
-                    break;
+				//<editor-fold desc="Handle Literal Strings">
 
-                //</editor-fold>
+				case ($currState !== $IN_TPL && $currState !== $IN_DQS && $currState !== $IN_SQS && ($token === '"' || $token === "'")):
+					$stateStack->push($token === '"' ? $IN_DQS : $IN_SQS);
+					$result .= $token;
+					break;
 
-                //<editor-fold desc="Handle Template Expr">
+				case (($token === '"' && $currState === $IN_DQS) || ($token === "'" && $currState === $IN_SQS)) :
+					$stateStack->pop();
+					$result .= $token;
+					break;
 
-                case ($token === '${' && $currState === $IN_TPL) :
-                    $stateStack->push($IN_EXP);
-                    $result .= '" ~ (';
-                    break;
+				//</editor-fold>
 
-                case ($token === '}' && $currState === $IN_EXP) :
-                    $stateStack->pop();
-                    $result .= ') ~ "';
-                    break;
+				//<editor-fold desc="Handle Template Strings">
 
-                //</editor-fold>
+				case ($token === '`' && $currState !== $IN_TPL && $currState !== $IN_DQS && $currState !== $IN_SQS) :
+					$stateStack->push($IN_TPL);
+					$result .= '("';
+					break;
 
-                default:
-                    $result .= $token;
-            }
-        }
+				case ($token === '`' && $currState === $IN_TPL) :
+					$stateStack->pop();
+					$result .= '")';
+					break;
 
-        if ($stateStack->count() !== 1) {
-            $reverse = [$IN_DQS => '"', $IN_SQS => "'", $IN_TPL => '`', $IN_EXP = '}'];
-            throw new SyntaxError(
-                sprintf('Expected "%s".', $reverse[$stateStack->top()]),
-                strlen($expression),
-                $expression
-            );
-        }
+				//</editor-fold>
 
-        return $result;
-    }
+				//<editor-fold desc="Handle Template Expr">
 
-    /**
-     * @param string|ParsedExpression $expression
-     * @return string|ParsedExpression
-     */
-    private function convertExpression($expression)
-    {
-        return $expression instanceof ParsedExpression
-            ? $expression
-            : $this->translateTplToEl($expression);
-    }
+				case ($token === '${' && $currState === $IN_TPL) :
+					$stateStack->push($IN_EXP);
+					$result .= '" ~ (';
+					break;
+
+				case ($token === '}' && $currState === $IN_EXP) :
+					$stateStack->pop();
+					$result .= ') ~ "';
+					break;
+
+				//</editor-fold>
+
+				default:
+					$result .= $token;
+			}
+		}
+
+		if ($stateStack->count() !== 1) {
+			$reverse = [$IN_DQS => '"', $IN_SQS => "'", $IN_TPL => '`', $IN_EXP => '}'];
+			$top = $stateStack->top();
+			$expected = $reverse[$top] ?? $top;
+			throw new SyntaxError(sprintf('Expected "%s".', $expected), strlen($expression), $expression);
+		}
+
+		return $result;
+	}
 }

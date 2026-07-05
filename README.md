@@ -1,34 +1,31 @@
-<!-- TODO WIP -->
-
 # 🪡 Template Strings
-for Symfony Expression Language (4-6)
+
+for Symfony Expression Language (5-8)
 
 [![CI](https://github.com/uuf6429/expression-language-tplstring/actions/workflows/ci.yml/badge.svg)](https://github.com/uuf6429/expression-language-tplstring/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/uuf6429/expression-language-tplstring/branch/main/graph/badge.svg)](https://codecov.io/gh/uuf6429/expression-language-tplstring)
-[![Minimum PHP Version](https://img.shields.io/badge/php-%5E7%20%7C%20%5E8-8892BF.svg)](https://php.net/)
+[![Minimum PHP Version](https://img.shields.io/badge/php-%5E7.4%20%7C%20%5E8-8892BF.svg)](https://php.net/)
 [![License](https://poser.pugx.org/uuf6429/expression-language-tplstring/license)](https://github.com/uuf6429/expression-language-tplstring/blob/main/LICENSE)
 [![Latest Stable Version](https://poser.pugx.org/uuf6429/expression-language-tplstring/version)](https://packagist.org/packages/uuf6429/expression-language-tplstring)
-[![Latest Unstable Version](https://poser.pugx.org/uuf6429/expression-language-tplstring/v/unstable)](https://packagist.org/packages/uuf6429/expression-language-tplstring)
-
-<!-- TODO WIP -->
 
 > **What looks like a dot, a cross and a wave, and does the same thing?**
 >
-> It's the concatenation operator, of course!
+> It's the string concatenation operator, of course!
 >
-> PHP uses a dot/period (`.`), many languages including javascript use `+`,
-> whereas [Symfony Expression Language](https://github.com/symfony/expression-language) uses the tilde (`~`).
+> PHP uses a dot/period (`.`), many languages including JavaScript use `+`,
+> whereas [Symfony Expression Language] uses [the tilde (`~`)].
 
 This library provides a translation layer on top of Expression Language that converts template strings in ES6 format* to
 valid expression.
-While an updated Expression Language subclass is provided for convenience, you don't have to use it, and you can use the
+While an updated Expression Language subclass wrapper is provided for convenience, you don't have to use it, and you can
+use the
 provided trait instead.
 
 *\* only ES6 string interpolation (with any expressions and nesting) is supported; f.e. tagged templates are not.*
 
 ## 🔌 Installation
 
-As always, the recommended and easiest way to install this library is through [Composer](https://getcomposer.org/):
+As always, the recommended and easiest way to install this library is through [Composer]:
 
 ```bash
 composer require "uuf6429/expression-language-tplstring"
@@ -40,44 +37,46 @@ If you do not plan on extending Symfony Expression Language class, you can use t
 
 ```php
 $el = new \uuf6429\ExpressionLanguage\ExpressionLanguageWithTplStr();
-$el->evaluate('`hello ${name}!`', ['name'=>'mars']); // => hello mars!
+$result = $el->evaluate('`hello ${name}!`', ['name'=>'mars']);
+assert($result === 'hello mars!');
 ```
 
-Otherwise, you can subclass the desired Expression Language class and `use` the provided trait:
-```php
-class MyEL extends \uuf6429\ExpressionLanguage\ExpressionLanguageWithArrowFunc
-{
-    use \uuf6429\ExpressionLanguage\TemplateStringTranslatorTrait;
-    
-    public function compile($expression, array $names = [])
-    {
-        if (!$expression instanceof \Symfony\Component\ExpressionLanguage\ParsedExpression) {
-            $expression = $this->translateTplToEl($expression);
-        }
+Otherwise, you can also `use` the provided trait:
 
-        return parent::compile($expression, $names);
+```php
+use uuf6429\ExpressionLanguage\TemplateStringTranslatorTrait;
+use Symfony\Component\ExpressionLanguage\ExpressionLanguage as SymfonyExpressionLanguage;
+use Symfony\Component\ExpressionLanguage\ParsedExpression as SymfonyParsedExpression;
+
+class MyCustomExpressionLanguage
+{
+    use TemplateStringTranslatorTrait;
+
+    private SymfonyExpressionLanguage $base;
+
+    public function __construct()
+    {
+        $this->base = new SymfonyExpressionLanguage();
+    }
+
+    public function compile($expression, array $names = []): string
+    {
+        return $this->base->compile($this->processTemplateStrings($expression), $names);
     }
 
     public function evaluate($expression, array $values = [])
     {
-        if (!$expression instanceof \Symfony\Component\ExpressionLanguage\ParsedExpression) {
-            $expression = $this->translateTplToEl($expression);
-        }
-
-        return parent::evaluate($expression, $values);
+        return $this->base->evaluate($this->processTemplateStrings($expression), $values);
     }
 }
 
-$el = new MyEL();
-$el->evaluate(
-    'users.map((user) -> { `hello ${user.name}!` }).join(` `)',
-    [
-        'users' => new \Illuminate\Support\Collection([
-            (object)['name' => 'John', 'surname' => 'Doe'],
-            (object)['name' => 'Jane', 'surname' => 'Roe'],
-        ])
-    ]
-); // => hello John! hello Jane!
+$el = new MyCustomExpressionLanguage();
+$result = $el->evaluate('`hello ${name}!`', ['name'=>'world']);
+assert($result === 'hello mars!');
 ```
 
-<!-- TODO WIP -->
+[Composer]: https://getcomposer.org/
+
+[Symfony Expression Language]: https://github.com/symfony/expression-language
+
+[the tilde (`~`)]: https://symfony.com/doc/current/reference/formats/expression_language.html#string-operators

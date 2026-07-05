@@ -1,101 +1,116 @@
-<?php
+<?php declare(strict_types=1);
 
-namespace uuf6429\ExpressionLanguage;
+namespace uuf6429\ExpressionLanguageTests;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\ExpressionLanguage\SyntaxError;
 use Throwable;
+use uuf6429\ExpressionLanguage\ExpressionLanguageWithTplStr;
 
-class TemplateStringTest extends TestCase
+/**
+ * @internal
+ */
+final class TemplateStringTest extends TestCase
 {
-    /**
-     * @dataProvider validStringTemplateDataProvider
-     */
-    public function testValidStringTemplateScenario(string $expr, array $vars, string $expectedExpr, $expectedData)
-    {
-        $el = new ExpressionLanguageWithTplStr();
+	/**
+	 * @dataProvider validStringTemplateDataProvider
+	 * @param array<string, mixed> $vars
+	 * @param mixed $expectedData
+	 */
+	public function testValidStringTemplateScenario(string $expr, array $vars, string $expectedExpr, $expectedData): void
+	{
+		$el = new ExpressionLanguageWithTplStr();
 
-        $actualExpr = $el->compile($expr, array_keys($vars));
-        $actualData = $el->evaluate($expr, $vars);
+		$actualExpr = $el->compile($expr, array_keys($vars));
+		$actualData = $el->evaluate($expr, $vars);
 
-        $this->assertSame(
-            ['expr' => $expectedExpr, 'data' => $expectedData],
-            ['expr' => $actualExpr, 'data' => $actualData]
-        );
-    }
+		$this->assertSame(
+			['expr' => $expectedExpr, 'data' => $expectedData],
+			['expr' => $actualExpr, 'data' => $actualData]
+		);
+	}
 
-    public function validStringTemplateDataProvider(): array
-    {
-        return [
-            'simple string template' => [
-                '$expr' => 'v1 ~ ` + ${v2} is ${v3}`',
-                '$vars' => ['v1' => 1, 'v2' => 2, 'v3' => 3],
-                '$expectedExpr' => '($v1 . ((((" + " . $v2) . " is ") . $v3) . ""))',
-                '$expectedData' => '1 + 2 is 3',
-            ],
-            'template in template' => [
-                '$expr' => 'v1 ~ ` + ${v2} is ${v3 ? `${v3}` : "false"}`',
-                '$vars' => ['v1' => 1, 'v2' => 2, 'v3' => 3],
-                '$expectedExpr' => '($v1 . ((((" + " . $v2) . " is ") . (($v3) ? ((("" . $v3) . "")) : ("false"))) . ""))',
-                '$expectedData' => '1 + 2 is 3',
-            ],
-            'closing bracket in string in template should be allowed' => [
-                '$expr' => '`${v1 ~ "}"}`',
-                '$vars' => ['v1' => '1'],
-                '$expectedExpr' => '(("" . ($v1 . "}")) . "")',
-                '$expectedData' => '1}',
-            ],
-            'backtick in string is ignored' => [
-                '$expr' => '" ` "',
-                '$vars' => [],
-                '$expectedExpr' => '" ` "',
-                '$expectedData' => ' ` ',
-            ],
-            'backticks can be escaped' => [
-                '$expr' => '` \` `',
-                '$vars' => [],
-                '$expectedExpr' => '" ` "',
-                '$expectedData' => ' ` ',
-            ],
-            'opening interpolation can can be escaped' => [
-                '$expr' => '` \${} `',
-                '$vars' => [],
-                '$expectedExpr' => '" \${} "',
-                '$expectedData' => ' ${} ',
-            ],
-            'closing interpolation is lazy' => [
-                '$expr' => '` ${v1}} `',
-                '$vars' => ['v1' => 'a'],
-                '$expectedExpr' => '((" " . $v1) . "} ")',
-                '$expectedData' => ' a} ',
-            ],
-        ];
-    }
+	/**
+	 * @return array<string, array{0: string, 1: array<string, mixed>, 2: string, 3: mixed}>
+	 */
+	public function validStringTemplateDataProvider(): array
+	{
+		return [
+			'simple string template' => [
+				'v1 ~ ` + ${v2} is ${v3}`',
+				['v1' => 1, 'v2' => 2, 'v3' => 3],
+				'($v1 . ((((" + " . $v2) . " is ") . $v3) . ""))',
+				'1 + 2 is 3',
+			],
+			'template in template' => [
+				'v1 ~ ` + ${v2} is ${v3 ? `${v3}` : "false"}`',
+				['v1' => 1, 'v2' => 2, 'v3' => 3],
+				'($v1 . ((((" + " . $v2) . " is ") . (($v3) ? ((("" . $v3) . "")) : ("false"))) . ""))',
+				'1 + 2 is 3',
+			],
+			'closing bracket in string in template should be allowed' => [
+				'`${v1 ~ "}"}`',
+				['v1' => '1'],
+				'(("" . ($v1 . "}")) . "")',
+				'1}',
+			],
+			'backtick in string is ignored' => [
+				'" ` "',
+				[],
+				'" ` "',
+				' ` ',
+			],
+			'backticks can be escaped' => [
+				'` \` `',
+				[],
+				'" ` "',
+				' ` ',
+			],
+			'opening interpolation can can be escaped' => [
+				'` \${} `',
+				[],
+				'" \${} "',
+				' ${} ',
+			],
+			'closing interpolation is lazy' => [
+				'` ${v1}} `',
+				['v1' => 'a'],
+				'((" " . $v1) . "} ")',
+				' a} ',
+			],
+		];
+	}
 
-    /**
-     * @dataProvider invalidStringTemplateDataProvider
-     */
-    public function testInvalidStringTemplateScenario(string $expr, Throwable $expectedException)
-    {
-        $el = new ExpressionLanguageWithTplStr();
+	/**
+	 * @dataProvider invalidStringTemplateDataProvider
+	 */
+	public function testInvalidStringTemplateScenario(string $expr, Throwable $expectedException): void
+	{
+		$el = new ExpressionLanguageWithTplStr();
 
-        $this->expectException(get_class($expectedException));
-        $this->expectExceptionMessage($expectedException->getMessage());
+		$this->expectException(get_class($expectedException));
+		$this->expectExceptionMessage($expectedException->getMessage());
 
-        $el->compile($expr, []);
-    }
+		$el->compile($expr, []);
+	}
 
-    public function invalidStringTemplateDataProvider(): array
-    {
-        return [
-            'missing final backtick' => [
-                '$expr' => $expr = 'v1 ~ ` + ${v2}',
-                '$expectedException' => new SyntaxError('Expected "`"', 14, $expr),
-            ],
-            'missing final quote' => [
-                '$expr' => $expr = "'`",
-                '$expectedException' => new SyntaxError('Expected "\'"', 2, $expr),
-            ],
-        ];
-    }
+	/**
+	 * @return array<string, array{0: string, 1: Throwable}>
+	 */
+	public function invalidStringTemplateDataProvider(): array
+	{
+		$expr1 = 'v1 ~ ` + ${v2}';
+		$expr2 = "'`";
+
+		return [
+			'missing final backtick' => [
+				$expr1,
+				new SyntaxError('Expected "`"', 14, $expr1),
+			],
+			'missing final quote' => [
+				$expr2,
+				new SyntaxError('Expected "\'"', 2, $expr2),
+			],
+		];
+	}
 }
