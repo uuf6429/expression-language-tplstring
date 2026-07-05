@@ -68,6 +68,21 @@ final class TemplateStringTranslatorTraitTest extends TestCase
 			'originalExpr' => '"hello" ~ `world`',
 			'expectedExpr' => '"hello" ~ ("world")',
 		];
+
+		yield 'escaped single quote in standard single quoted string' => [
+			'originalExpr' => "'hello \' world'",
+			'expectedExpr' => "'hello \' world'",
+		];
+
+		yield 'escaped double quote in standard double quoted string' => [
+			'originalExpr' => '"hello \" world"',
+			'expectedExpr' => '"hello \" world"',
+		];
+
+		yield 'double escape inside standard single quoted string' => [
+			'originalExpr' => "'hello \\\\' ~ 'world'",
+			'expectedExpr' => "'hello \\\\' ~ 'world'",
+		];
 	}
 
 	/**
@@ -110,6 +125,16 @@ final class TemplateStringTranslatorTraitTest extends TestCase
 		yield 'missing final brace in template interpolation' => [
 			'originalExpr' => $expr = '`hello ${name',
 			'expectedException' => new SyntaxError('Expected "}"', 13, $expr),
+		];
+
+		yield 'missing final double quote ending with backslash' => [
+			'originalExpr' => $expr = '"hello \\',
+			'expectedException' => new SyntaxError('Expected """', 8, $expr),
+		];
+
+		yield 'missing final single quote ending with backslash' => [
+			'originalExpr' => $expr = "'world \\",
+			'expectedException' => new SyntaxError('Expected "\'"', 8, $expr),
 		];
 	}
 

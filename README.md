@@ -73,6 +73,31 @@ $result = $el->evaluate('`hello ${name}!`', ['name' => 'world']);
 assert($result === 'hello world!');
 ```
 
+### 🪆 Nested Template Strings
+
+Since the translator uses a robust state machine, you can nest template strings infinitely:
+
+```php
+$el = new \uuf6429\ExpressionLanguage\ExpressionLanguageWithTplStr();
+$result = $el->evaluate('`Hello ${user.isMember ? `VIP ${user.name}` : \'Guest\'}!`', [
+    'user' => (object)['isMember' => true, 'name' => 'John']
+]);
+assert($result === 'Hello VIP John!');
+```
+
+### 🚨 Robust Error Handling
+
+Unmatched template boundaries (like unclosed backticks ` `, or unclosed `${`, or unclosed quotes `'`/`"`) will immediately trigger a `Symfony\Component\ExpressionLanguage\SyntaxError` with precise details and position:
+
+```php
+$el = new \uuf6429\ExpressionLanguage\ExpressionLanguageWithTplStr();
+try {
+    $el->evaluate('`hello ${name');
+} catch (\Symfony\Component\ExpressionLanguage\SyntaxError $e) {
+    // Expected exception caught: "Expected "}"."
+}
+```
+
 [Composer]: https://getcomposer.org/
 
 [Symfony Expression Language]: https://github.com/symfony/expression-language

@@ -3,7 +3,6 @@
 namespace uuf6429\ExpressionLanguage;
 
 use LogicException;
-use SplStack;
 use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\ExpressionLanguage\SyntaxError;
 
@@ -47,8 +46,9 @@ trait TemplateStringTranslatorTrait
 		 * @var string $IN_TPL
 		 * @var string $IN_EXP
 		 * @var string $IN_ESC
+		 * @var string $IN_ESC_STR
 		 */
-		static $IN_NUL = '-', $IN_DQS = '"', $IN_SQS = "'", $IN_TPL = '`', $IN_EXP = '$', $IN_ESC = '\\';
+		static $IN_NUL = '-', $IN_DQS = '"', $IN_SQS = "'", $IN_TPL = '`', $IN_EXP = '$', $IN_ESC = '\\', $IN_ESC_STR = '\\_STR';
 
 		if ($expression instanceof Expression) {
 			return $expression;
@@ -58,29 +58,46 @@ trait TemplateStringTranslatorTrait
 		if ($tokens === false) {
 			throw new LogicException(sprintf('Failed to split expression into tokens: %s', $expression)); // @codeCoverageIgnore
 		}
-		/** @var SplStack<string> $stateStack */
-		$stateStack = new SplStack();
-		$stateStack->push($IN_NUL);
+		$stateStack = [$IN_NUL];
+		$stateStackDepth = 1;
 		$result = '';
 
 		foreach ($tokens as $token) {
-			$currState = $stateStack->top();
+			$currState = $stateStack[$stateStackDepth - 1];
 
 			switch (true) {
 				// @codeCoverageIgnoreStart
-				case $stateStack->count() === 0:
+				case $stateStackDepth === 0:
 					throw new LogicException(sprintf('Unexpected end of state stack for expression: %s', $expression));
 				// @codeCoverageIgnoreEnd
 
 				//<editor-fold desc="Handle Template Escaping">
 
 				case $currState === $IN_TPL && $token === '\\':
-					$stateStack->push($IN_ESC);
+					$stateStack[$stateStackDepth++] = $IN_ESC;
 					break;
 
-				case $currState === $IN_ESC && $token !== '':
-					$stateStack->pop();
+				case $currState === $IN_ESC:
+					if ($token !== '') {
+						unset($stateStack[$stateStackDepth--]);
+						$result .= $token;
+					}
+					break;
+
+				//</editor-fold>
+
+				//<editor-fold desc="Handle String Escaping">
+
+				case ($currState === $IN_DQS || $currState === $IN_SQS) && $token === '\\':
+					$stateStack[$stateStackDepth++] = $IN_ESC_STR;
 					$result .= $token;
+					break;
+
+				case $currState === $IN_ESC_STR:
+					if ($token !== '') {
+						unset($stateStack[$stateStackDepth--]);
+						$result .= $token;
+					}
 					break;
 
 				//</editor-fold>
@@ -88,12 +105,12 @@ trait TemplateStringTranslatorTrait
 				//<editor-fold desc="Handle Literal Strings">
 
 				case ($currState !== $IN_TPL && $currState !== $IN_DQS && $currState !== $IN_SQS && ($token === '"' || $token === "'")):
-					$stateStack->push($token === '"' ? $IN_DQS : $IN_SQS);
+					$stateStack[$stateStackDepth++] = $token === '"' ? $IN_DQS : $IN_SQS;
 					$result .= $token;
 					break;
 
 				case (($token === '"' && $currState === $IN_DQS) || ($token === "'" && $currState === $IN_SQS)) :
-					$stateStack->pop();
+					unset($stateStack[$stateStackDepth--]);
 					$result .= $token;
 					break;
 
@@ -102,12 +119,12 @@ trait TemplateStringTranslatorTrait
 				//<editor-fold desc="Handle Template Strings">
 
 				case ($token === '`' && $currState !== $IN_TPL && $currState !== $IN_DQS && $currState !== $IN_SQS) :
-					$stateStack->push($IN_TPL);
+					$stateStack[$stateStackDepth++] = $IN_TPL;
 					$result .= '("';
 					break;
 
 				case ($token === '`' && $currState === $IN_TPL) :
-					$stateStack->pop();
+					unset($stateStack[$stateStackDepth--]);
 					$result .= '")';
 					break;
 
@@ -116,12 +133,12 @@ trait TemplateStringTranslatorTrait
 				//<editor-fold desc="Handle Template Expr">
 
 				case ($token === '${' && $currState === $IN_TPL) :
-					$stateStack->push($IN_EXP);
+					$stateStack[$stateStackDepth++] = $IN_EXP;
 					$result .= '" ~ (';
 					break;
 
 				case ($token === '}' && $currState === $IN_EXP) :
-					$stateStack->pop();
+					unset($stateStack[$stateStackDepth--]);
 					$result .= ') ~ "';
 					break;
 
@@ -132,9 +149,12 @@ trait TemplateStringTranslatorTrait
 			}
 		}
 
-		if ($stateStack->count() !== 1) {
+		if ($stateStackDepth > 1) {
 			$reverse = [$IN_DQS => '"', $IN_SQS => "'", $IN_TPL => '`', $IN_EXP => '}'];
-			$top = $stateStack->top();
+			$top = $stateStack[$stateStackDepth - 1];
+			if ($top === $IN_ESC || $top === $IN_ESC_STR) {
+				$top = $stateStack[$stateStackDepth - 2] ?? $top;
+			}
 			$expected = $reverse[$top] ?? $top;
 			throw new SyntaxError(sprintf('Expected "%s".', $expected), strlen($expression), $expression);
 		}
