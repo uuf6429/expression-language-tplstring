@@ -15,11 +15,9 @@ for Symfony Expression Language (5-8)
 > PHP uses a dot/period (`.`), many languages including JavaScript use `+`,
 > whereas [Symfony Expression Language] uses [the tilde (`~`)].
 
-This library provides a translation layer on top of Expression Language that converts template strings in ES6 format* to
-valid expression.
-While an updated Expression Language subclass wrapper is provided for convenience, you don't have to use it, and you can
-use the
-provided trait instead.
+This library provides a translation layer on top of Expression Language that converts template strings in ES6 format*
+to a valid expression. While an updated Expression Language subclass wrapper is provided for convenience, you don't
+have to use it – you can use the provided trait instead.
 
 *\* only ES6 string interpolation (with any expressions and nesting) is supported; f.e. tagged templates are not.*
 
@@ -37,7 +35,7 @@ If you do not plan on extending Symfony Expression Language class, you can use t
 
 ```php
 $el = new \uuf6429\ExpressionLanguage\ExpressionLanguageWithTplStr();
-$result = $el->evaluate('`hello ${name}!`', ['name'=>'mars']);
+$result = $el->evaluate('`hello ${name}!`', ['name' => 'mars']);
 assert($result === 'hello mars!');
 ```
 
@@ -71,8 +69,8 @@ class MyCustomExpressionLanguage
 }
 
 $el = new MyCustomExpressionLanguage();
-$result = $el->evaluate('`hello ${name}!`', ['name'=>'world']);
-assert($result === 'hello mars!');
+$result = $el->evaluate('`hello ${name}!`', ['name' => 'world']);
+assert($result === 'hello world!');
 ```
 
 [Composer]: https://getcomposer.org/

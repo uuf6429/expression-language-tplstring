@@ -2,6 +2,7 @@
 
 namespace uuf6429\ExpressionLanguage;
 
+use LogicException;
 use SplStack;
 use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\ExpressionLanguage\SyntaxError;
@@ -55,7 +56,7 @@ trait TemplateStringTranslatorTrait
 
 		$tokens = preg_split('/(`|\\$\\{|}|"|\'|\\\\)/', $expression, -1, PREG_SPLIT_DELIM_CAPTURE);
 		if ($tokens === false) {
-			return $expression;
+			throw new LogicException(sprintf('Failed to split expression into tokens: %s', $expression)); // @codeCoverageIgnore
 		}
 		/** @var SplStack<string> $stateStack */
 		$stateStack = new SplStack();
@@ -66,8 +67,10 @@ trait TemplateStringTranslatorTrait
 			$currState = $stateStack->top();
 
 			switch (true) {
+				// @codeCoverageIgnoreStart
 				case $stateStack->count() === 0:
-					throw new SyntaxError('Unexpected end of state stack', strlen($expression), $expression);
+					throw new LogicException(sprintf('Unexpected end of state stack for expression: %s', $expression));
+				// @codeCoverageIgnoreEnd
 
 				//<editor-fold desc="Handle Template Escaping">
 
